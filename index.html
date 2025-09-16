@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Assefa Gashaye Bingo Game</title>
+<style>
+body{margin:0;padding:0;min-height:100vh;font-family:'Times New Roman',Times,serif;background:blue;color:white;display:flex;justify-content:center;align-items:center;flex-direction:column;}
+.container{background:blue;border-radius:15px;padding:20px;width:100%;max-width:600px;min-height:67vh;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;}
+.page{display:none;flex-grow:1;text-align:center;}
+.active{display:block;}
+form,.summary-form{display:flex;flex-direction:column;gap:10px;}
+input,select,button{padding:10px;border:2px solid black;border-radius:4px;font-size:1.1em;}
+button{background:white;color:blue;font-weight:bold;cursor:pointer;transition:.3s;}
+button:hover{background:gold;transform:scale(1.05);}
+.column-labels,.bingo-board{display:grid;grid-template-columns:repeat(5,1fr);margin:10px 0;gap:5px;border-radius:10px;padding:5px;background:blue;}
+.column-labels div,.bingo-board div{background:white;color:black;text-align:center;padding:10px;font-weight:bold;border:2px solid black;border-radius:5px;font-size:1.2em;user-select:none;}
+.bingo-board div.active,.bingo-board div.free{background:red;color:white;}
+.bingo-board div.free{font-size:1.4em;}
+.bingo-board div.win{background:green;color:white;}
+.controls,.controls-summary{display:flex;gap:10px;margin:10px 0;justify-content:center;flex-wrap:wrap;}
+.controls button,.controls-summary button{flex:1 1 30%;min-width:100px;font-size:1em;}
+#calledNumber{margin-top:15px;text-align:center;font-size:1.5em;font-weight:bold;background:yellow;color:black;border-radius:10px;width:100%;height:45px;line-height:40px;border:2px solid black;}
+.summary-form{border:2px solid white;border-radius:10px;padding:10px;background:blue;}
+.summary-form label{color:white;font-weight:bold;}
+.summary-form input{background:white;color:black;}
+@media(max-width:600px){body{padding:10px;}.container{padding:15px;}form input,form select,form button{font-size:1em;padding:8px;}.bingo-board div{font-size:1em;}.controls button{font-size:1em;min-width:80px;}.bingo-board{gap:3px;}}
+</style>
+</head>
+<body>
+<div class="container">
+  <!-- Welcome Page -->
+  <div class="page active" id="page0">
+    <h1>Assefa Gashaye's Bingo Game, 2025</h1>
+    <h2>አሰፋ ጋሻዬ ቢንጎ ጨዋታ , 2018</h2>
+    <button id="enterBtn">▶️ Enjoy & Earn Up to 100,000 ETB Now</button>
+  </div>
+
+  <!-- Registration Page -->
+  <div class="page" id="page1">
+    <form id="regForm" onsubmit="return false;">
+      <label>Name</label><input type="text" id="playerName" placeholder="Enter your name" oninput="generateId()">
+      <label>Phone</label><input type="text" id="playerPhone" placeholder="Enter your phone number">
+      <label>Payment</label>
+      <select id="playerPayment">
+        <option value="">Select Payment</option>
+        <option value="25">25 ETB</option><option value="50">50 ETB</option>
+        <option value="100">100 ETB</option><option value="200">200 ETB</option>
+        <option value="500">500 ETB</option><option value="1000">1000 ETB</option>
+      </select>
+      <label>Select Board (1 to 1000)</label><select id="boardSelect"></select>
+      <label>ID</label><input type="text" id="generatedId" readonly>
+      <button type="button" id="startBtn">▶️ Dive in</button>
+    </form>
+  </div>
+
+  <!-- Bingo Board Page -->
+  <div class="page" id="page2">
+    <div class="column-labels"><div>B</div><div>I</div><div>N</div><div>G</div><div>O</div></div>
+    <div class="bingo-board" id="bingoBoard"></div>
+    <div class="controls">
+      <button onclick="prevPage()">🔙 Back</button>
+      <button id="activeBtn">👥 Active: 0</button>
+      <button onclick="goToSummary()">➡️ Next</button>
+    </div>
+    <div id="calledNumber">Assefa Gashaye</div>
+  </div>
+
+  <!-- Summary Page -->
+  <div class="page" id="page3">
+    <div class="summary-form">
+      <input type="text" id="summaryName" readonly>
+      <label>Current ETB</label><input type="text" id="currentETB" readonly>
+      <label>Total ETB</label><input type="text" id="totalETB" readonly>
+      <label>CBE Account #</label><input type="text" id="cbeAccount" value="1000247293281">
+      <label>Withdraw Amount</label><input type="number" id="withdrawAmount" readonly>
+    </div>
+    <div class="controls-summary">
+      <button onclick="showPage(2)">🔙 Back</button>
+      <button id="showWonBtn" onclick="calculateWon()">💰 Show Won</button>
+      <button id="withdrawBtn" onclick="submitResult()" disabled>✅ Withdraw</button>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase + Game Initialization -->
+<script type="module">
+  // Firebase imports
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-analytics.js";
+  import { getDatabase, ref, set, get, child } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-database.js";
+
+  // Your Firebase config
+  const firebaseConfig = {
+    apiKey: "AIzaSyClYP50466kEW6Hl-oiu62XDFAQ8wH87lg",
+    authDomain: "eternal-cad90.firebaseapp.com",
+    projectId: "eternal-cad90",
+    storageBucket: "eternal-cad90.firebasestorage.app",
+    messagingSenderId: "171536814993",
+    appId: "1:171536814993:web:b98873a2ba0c0777110030",
+    measurementId: "G-8MM10L7X7V"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+  const database = getDatabase(app);
+
+  console.log("Firebase initialized successfully!");
+
+  // Example: Test writing a value to database
+  set(ref(database, 'testMessage'), {
+    message: "Firebase Bingo is working!"
+  }).then(() => console.log("Test message written!"))
+  .catch(err => console.error("Error writing test message:", err));
+
+  // --- Game logic initialization ---
+  const enterBtn = document.getElementById('enterBtn');
+  const page0 = document.getElementById('page0');
+  const page1 = document.getElementById('page1');
+  const page2 = document.getElementById('page2');
+  const page3 = document.getElementById('page3');
+
+  enterBtn.addEventListener('click', () => {
+    page0.classList.remove('active');
+    page1.classList.add('active');
+  });
+
+  // Add more game logic functions here, e.g., generateId(), goToSummary(), prevPage(), calculateWon(), submitResult()...
+</script>
+</body>
+</html>
